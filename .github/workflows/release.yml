@@ -1,0 +1,72 @@
+name: Build & Release
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: build (${{ matrix.name }})
+    runs-on: ubuntu-latest
+    container: ${{ matrix.image }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: ubuntu-26.04, image: "ubuntu:26.04" }
+          - { name: debian-13,    image: "debian:trixie" }
+          - { name: rhel-10,      image: "almalinux:10" }
+    steps:
+      - name: Install make
+        run: |
+          if command -v apt-get >/dev/null; then
+            apt-get update && apt-get install -y --no-install-recommends make
+          else
+            dnf install -y make
+          fi
+
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: make ci OUT=kde-notifications-${{ matrix.name }}-x86_64
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: kde-notifications-${{ matrix.name }}
+          path: dist/*
+          if-no-files-found: error
+
+  release:
+    name: release
+    needs: build
+    if: github.event_name == 'push' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum kde-notifications-* > SHA256SUMS && cat SHA256SUMS
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: build-${{ github.run_number }}
+        run: |
+          gh release create "$TAG" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --target "$GITHUB_SHA" \
+            --title "Build ${{ github.run_number }} ($(echo "$GITHUB_SHA" | cut -c1-7))" \
+            --notes "Automated build of ${GITHUB_SHA} from master." \
+            --latest
