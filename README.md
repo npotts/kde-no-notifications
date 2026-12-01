@@ -16,6 +16,7 @@ This inverts the KDE way, but it works for me.
 | Ubuntu 26.04      | `kde-notifications-ubuntu-26.04-x86_64`       |
 | Debian 13 (trixie)| `kde-notifications-debian-13-x86_64`          |
 | RHEL / Alma / Rocky 10 | `kde-notifications-rhel-10-x86_64`       |
+| Fedora 45         | `kde-notifications-fedora-45-x86_64`          |
 
 ```sh
 ASSET=kde-notifications-ubuntu-26.04-x86_64
